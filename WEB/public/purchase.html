@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="id">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Beli Akses Owner - Bot Panel</title>
+    <link rel="stylesheet" href="/css/style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+</head>
+
+<body>
+    <div class="auth-container">
+        <div class="auth-card">
+            <h1>🔑 Akses Owner</h1>
+            <p>Upgrade ke Owner untuk akses penuh panel admin</p>
+
+            <div id="alert" class="alert"></div>
+
+            <div id="purchaseInfo" class="card mt-3 mb-3">
+                <div class="card-header">Paket Owner Access</div>
+                <div class="card-body">
+                    <p><strong>Fitur yang didapat:</strong></p>
+                    <ul style="margin-left: 1.5rem; margin-bottom: 1rem;">
+                        <li>Manajemen Produk & Stok</li>
+                        <li>Lihat Statistik Bot</li>
+                        <li>Kelola Saldo User</li>
+                        <li>Setting Welcome & Logo</li>
+                        <li>Broadcast Pesan</li>
+                        <li>Invoice Group Settings</li>
+                    </ul>
+                    <div class="stat-value" style="font-size: 1.5rem;">
+                        Rp50.000
+                    </div>
+                    <p class="text-muted mt-1" style="font-size: 0.875rem;">Sekali bayar, akses selamanya</p>
+                </div>
+            </div>
+
+            <div id="paymentSection">
+                <button id="purchaseBtn" class="btn btn-primary btn-block mb-2">
+                    💳 Bayar Sekarang
+                </button>
+                <button onclick="logout()" class="btn btn-outline btn-block">
+                    Logout
+                </button>
+            </div>
+
+            <div id="paymentWaiting" class="hidden">
+                <div class="card">
+                    <div class="card-body text-center">
+                        <div class="spinner" style="margin: 0 auto 1rem;"></div>
+                        <p><strong>Menunggu Pembayaran...</strong></p>
+                        <p class="text-muted">Scan QR Code atau klik tombol bayar di bawah</p>
+                        <a id="paymentLink" href="#" target="_blank" class="btn btn-primary btn-block mt-2">
+                            Buka Halaman Pembayaran
+                        </a>
+                        <button id="checkPaymentBtn" class="btn btn-outline btn-block mt-2">
+                            Cek Status Pembayaran
+                        </button>
+                        <button id="cancelPaymentBtn" class="btn btn-danger btn-block mt-2">
+                            Batal
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="/js/app.js"></script>
+    <script>
+        let currentOrderId = null;
+        let currentAmount = 50000;
+
+        const purchaseBtn = document.getElementById('purchaseBtn');
+        const paymentSection = document.getElementById('paymentSection');
+        const paymentWaiting = document.getElementById('paymentWaiting');
+        const paymentLink = document.getElementById('paymentLink');
+        const checkPaymentBtn = document.getElementById('checkPaymentBtn');
+        const cancelPaymentBtn = document.getElementById('cancelPaymentBtn');
+
+        // Check auth
+        if (!requireAuth()) {
+            throw new Error('Not authenticated');
+        }
+
+        // Purchase handler
+        purchaseBtn.addEventListener('click', async () => {
+            hideAlert();
+            showLoading(purchaseBtn);
+
+            try {
+                const data = await apiFetch('/api/purchase/create', {
+                    method: 'POST',
+                    body: JSON.stringify({ amount: currentAmount })
+                });
+
+                currentOrderId = data.orderId;
+                paymentLink.href = data.paymentUrl;
+
+                // Show payment waiting UI
+                paymentSection.classList.add('hidden');
+                paymentWaiting.classList.remove('hidden');
+
+                showAlert('info', 'Silakan lakukan pembayaran', 0);
+
+                // Auto check every 5 seconds
+                startPaymentChecker();
+            } catch (error) {
+                showAlert('error', error.message);
+                hideLoading(purchaseBtn);
+            }
+        });
+
+        // Check payment button
+        checkPaymentBtn.addEventListener('click', async () => {
+            await checkPayment();
+        });
+
+        // Cancel payment
+        cancelPaymentBtn.addEventListener('click', () => {
+            currentOrderId = null;
+            stopPaymentChecker();
+            paymentWaiting.classList.add('hidden');
+            paymentSection.classList.remove('hidden');
+            hideAlert();
+            hideLoading(purchaseBtn);
+        });
+
+        // Check payment status
+        async function checkPayment() {
+            if (!currentOrderId) return;
+
+            try {
+                showLoading(checkPaymentBtn);
+                const data = await apiFetch('/api/purchase/check', {
+                    method: 'POST',
+                    body: JSON.stringify({
+                        orderId: currentOrderId,
+                        amount: currentAmount
+                    })
+                });
+
+                if (data.status === 'PAID') {
+                    stopPaymentChecker();
+                    showAlert('success', 'Pembayaran berhasil! Akses owner telah diaktifkan.');
+                    setTimeout(() => {
+                        window.location.href = '/dashboard.html';
+                    }, 2000);
+                } else {
+                    showAlert('info', 'Pembayaran belum diterima. Silakan selesaikan pembayaran.', 3000);
+                }
+            } catch (error) {
+                showAlert('error', error.message);
+            } finally {
+                hideLoading(checkPaymentBtn);
+            }
+        }
+
+        // Auto payment checker
+        let paymentInterval = null;
+        function startPaymentChecker() {
+            paymentInterval = setInterval(checkPayment, 5000);
+        }
+
+        function stopPaymentChecker() {
+            if (paymentInterval) {
+                clearInterval(paymentInterval);
+                paymentInterval = null;
+            }
+        }
+
+        // Cleanup on page unload
+        window.addEventListener('beforeunload', () => {
+            stopPaymentChecker();
+        });
+
+        // Check if user already has access
+        (async () => {
+            try {
+                const user = await apiFetch('/api/auth/me');
+                if (user.accessStatus === 'ACTIVE') {
+                    window.location.href = '/dashboard.html';
+                }
+            } catch (error) {
+                console.error(error);
+            }
+        })();
+    </script>
+</body>
+
+</html>

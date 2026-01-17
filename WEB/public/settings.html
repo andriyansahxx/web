@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="id">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Settings - Bot Panel</title>
+    <link rel="stylesheet" href="/css/style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+</head>
+
+<body class="dashboard">
+    <nav class="navbar">
+        <div class="navbar-brand">🤖 Bot Panel</div>
+        <div class="navbar-menu">
+            <a href="/dashboard.html" class="navbar-link">Dashboard</a>
+            <a href="/products.html" class="navbar-link">Produk</a>
+            <a href="/users.html" class="navbar-link">Users</a>
+            <a href="/settings.html" class="navbar-link">Settings</a>
+            <a href="/broadcast.html" class="navbar-link">Broadcast</a>
+            <button onclick="logout()" class="btn btn-outline" style="padding: 0.5rem 1rem;">Logout</button>
+        </div>
+    </nav>
+
+    <div class="container" style="max-width: 900px;">
+        <h1 style="margin-bottom: 2rem; color: var(--dark);">⚙️ Bot Settings</h1>
+
+        <div id="alert" class="alert"></div>
+
+        <!-- Welcome Message Settings -->
+        <div class="card mb-3">
+            <div class="card-header">👋 Welcome Message</div>
+            <div class="card-body">
+                <!-- Warning about media upload -->
+                <div class="alert alert-warning"
+                    style="background: #fff3cd; color: #856404; border: 1px solid #ffeeba; padding: 1rem; border-radius: 8px; margin-bottom: 1.5rem;">
+                    <strong>⚠️ Important:</strong>
+                    <p style="margin: 0.5rem 0 0 0;">Upload welcome <strong>photo/video/document</strong> harus
+                        dilakukan via <strong>Bot Admin Menu</strong> (ketik <code>/admin</code> di bot), bukan melalui
+                        web panel.</p>
+                    <p style="margin: 0.5rem 0 0 0; font-size: 0.875rem;">Alasan: Bot Telegram membutuhkan file_id
+                        khusus yang hanya bisa didapat saat upload langsung ke bot.</p>
+                    <p style="margin: 0.5rem 0 0 0; font-size: 0.875rem;">✅ Anda masih bisa mengatur <strong>welcome
+                            text</strong> di sini.</p>
+                </div>
+                <form id="welcomeForm">
+                    <div class="form-group">
+                        <label class="form-label">Tipe Welcome</label>
+                        <select id="welcomeType" class="form-input">
+                            <option value="text">Text</option>
+                            <option value="photo">Photo + Caption</option>
+                            <option value="video">Video + Caption</option>
+                        </select>
+                    </div>
+
+                    <div id="textInput" class="form-group">
+                        <label class="form-label">Welcome Text</label>
+                        <textarea id="welcomeText" class="form-input" rows="5"
+                            placeholder="👋 Selamat datang!"></textarea>
+                    </div>
+
+                    <div id="mediaInput" class="form-group hidden">
+                        <label class="form-label">Upload Media</label>
+                        <input type="file" id="welcomeMedia" class="form-input" accept="image/*,video/*">
+                        <div class="form-group mt-2">
+                            <label class="form-label">Caption</label>
+                            <textarea id="welcomeCaption" class="form-input" rows="3"
+                                placeholder="Welcome caption..."></textarea>
+                        </div>
+                    </div>
+
+                    <button type="submit" class="btn btn-primary">Simpan Welcome Message</button>
+                </form>
+            </div>
+        </div>
+
+        <!-- Logo Settings -->
+        <div class="card mb-3">
+            <div class="card-header">🖼 Invoice Logo</div>
+            <div class="card-body">
+                <form id="logoForm">
+                    <div class="form-group">
+                        <label class="form-label">Upload Logo</label>
+                        <input type="file" id="logoFile" class="form-input" accept="image/*" required>
+                        <p class="text-muted" style="font-size: 0.875rem; margin-top: 0.5rem;">
+                            Logo akan muncul di invoice yang dikirim ke user
+                        </p>
+                    </div>
+                    <button type="submit" class="btn btn-primary">Upload Logo</button>
+                </form>
+            </div>
+        </div>
+
+        <!-- Store Info -->
+        <div class="card mb-3">
+            <div class="card-header">🏪 Store Info</div>
+            <div class="card-body">
+                <form id="storeForm">
+                    <div class="form-group">
+                        <label class="form-label">Nama Toko</label>
+                        <input type="text" id="storeName" class="form-input" placeholder="My Store">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Owner Info</label>
+                        <textarea id="ownerInfo" class="form-input" rows="3"
+                            placeholder="Informasi pemilik toko..."></textarea>
+                    </div>
+                    <button type="submit" class="btn btn-primary">Simpan Info</button>
+                </form>
+            </div>
+        </div>
+
+        <!-- Invoice Group -->
+        <div class="card">
+            <div class="card-header">📢 Invoice Group</div>
+            <div class="card-body">
+                <p class="text-muted mb-2">Group ID Telegram untuk notifikasi invoice (gunakan ID negatif untuk group)
+                </p>
+                <form id="invoiceGroupForm">
+                    <div class="form-group">
+                        <label class="form-label">Group ID</label>
+                        <input type="text" id="invoiceGroupId" class="form-input" placeholder="-1001234567890">
+                    </div>
+                    <button type="submit" class="btn btn-primary">Simpan Group ID</button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <script src="/js/app.js"></script>
+    <script>
+        if (!requireAuth()) throw new Error('Unauthorized');
+        checkAccess().then(loadSettings);
+
+        const welcomeType = document.getElementById('welcomeType');
+        const textInput = document.getElementById('textInput');
+        const mediaInput = document.getElementById('mediaInput');
+
+        welcomeType.addEventListener('change', () => {
+            if (welcomeType.value === 'text') {
+                textInput.classList.remove('hidden');
+                mediaInput.classList.add('hidden');
+            } else {
+                textInput.classList.add('hidden');
+                mediaInput.classList.remove('hidden');
+            }
+        });
+
+        async function loadSettings() {
+            try {
+                // Load welcome settings
+                const welcomeTypeValue = await apiFetch('/api/settings/admin_welcome_type');
+                const welcomeValue = await apiFetch('/api/settings/admin_welcome_value');
+
+                if (welcomeTypeValue.value) {
+                    welcomeType.value = welcomeTypeValue.value;
+                    welcomeType.dispatchEvent(new Event('change'));
+
+                    if (welcomeTypeValue.value === 'text' && welcomeValue.value) {
+                        document.getElementById('welcomeText').value = welcomeValue.value;
+                    }
+                }
+
+                // Load store info
+                const storeName = await apiFetch('/api/settings/store_name');
+                const ownerInfo = await apiFetch('/api/settings/owner_info');
+
+                if (storeName.value) document.getElementById('storeName').value = storeName.value;
+                if (ownerInfo.value) document.getElementById('ownerInfo').value = ownerInfo.value;
+
+                // Load invoice group
+                const invoiceGroup = await apiFetch('/api/settings/INVOICE_GROUP_ID');
+                if (invoiceGroup.value) {
+                    document.getElementById('invoiceGroupId').value = invoiceGroup.value;
+                }
+            } catch (error) {
+                console.error('Failed to load settings:', error);
+            }
+        }
+
+        // Welcome form
+        document.getElementById('welcomeForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            hideAlert();
+
+            const type = welcomeType.value;
+            const btn = e.target.querySelector('button[type="submit"]');
+            showLoading(btn);
+
+            try {
+                if (type === 'text') {
+                    const text = document.getElementById('welcomeText').value;
+                    await apiFetch('/api/settings', {
+                        method: 'POST',
+                        body: JSON.stringify({ key: 'admin_welcome_type', value: 'text' })
+                    });
+                    await apiFetch('/api/settings', {
+                        method: 'POST',
+                        body: JSON.stringify({ key: 'admin_welcome_value', value: text })
+                    });
+                } else {
+                    const file = document.getElementById('welcomeMedia').files[0];
+                    const caption = document.getElementById('welcomeCaption').value;
+
+                    if (!file) {
+                        showAlert('error', 'Pilih file media');
+                        hideLoading(btn);
+                        return;
+                    }
+
+                    const formData = new FormData();
+                    formData.append('media', file);
+                    formData.append('caption', caption);
+
+                    await uploadFile('/api/settings/upload-welcome', file, 'media');
+                }
+
+                showAlert('success', 'Welcome message berhasil disimpan');
+            } catch (error) {
+                showAlert('error', error.message);
+            } finally {
+                hideLoading(btn);
+            }
+        });
+
+        // Logo form
+        document.getElementById('logoForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            hideAlert();
+
+            const file = document.getElementById('logoFile').files[0];
+            if (!file) {
+                showAlert('error', 'Pilih file logo');
+                return;
+            }
+
+            const btn = e.target.querySelector('button[type="submit"]');
+            showLoading(btn);
+
+            try {
+                await uploadFile('/api/settings/upload-logo', file, 'logo');
+                showAlert('success', 'Logo berhasil diupload');
+                e.target.reset();
+            } catch (error) {
+                showAlert('error', error.message);
+            } finally {
+                hideLoading(btn);
+            }
+        });
+
+        // Store info form
+        document.getElementById('storeForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            hideAlert();
+
+            const storeName = document.getElementById('storeName').value;
+            const ownerInfo = document.getElementById('ownerInfo').value;
+
+            const btn = e.target.querySelector('button[type="submit"]');
+            showLoading(btn);
+
+            try {
+                await apiFetch('/api/settings', {
+                    method: 'POST',
+                    body: JSON.stringify({ key: 'store_name', value: storeName })
+                });
+                await apiFetch('/api/settings', {
+                    method: 'POST',
+                    body: JSON.stringify({ key: 'owner_info', value: ownerInfo })
+                });
+
+                showAlert('success', 'Store info berhasil disimpan');
+            } catch (error) {
+                showAlert('error', error.message);
+            } finally {
+                hideLoading(btn);
+            }
+        });
+
+        // Invoice group form
+        document.getElementById('invoiceGroupForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            hideAlert();
+
+            const groupId = document.getElementById('invoiceGroupId').value;
+            const btn = e.target.querySelector('button[type="submit"]');
+            showLoading(btn);
+
+            try {
+                await apiFetch('/api/settings', {
+                    method: 'POST',
+                    body: JSON.stringify({ key: 'INVOICE_GROUP_ID', value: groupId })
+                });
+
+                showAlert('success', 'Invoice group ID berhasil disimpan');
+            } catch (error) {
+                showAlert('error', error.message);
+            } finally {
+                hideLoading(btn);
+            }
+        });
+    </script>
+</body>
+
+</html>

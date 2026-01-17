@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="id">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Kalkulator Refund - Bot Panel</title>
+    <link rel="stylesheet" href="/css/style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+</head>
+
+<body class="dashboard">
+    <nav class="navbar">
+        <div class="navbar-brand">🤖 Bot Panel</div>
+        <button class="hamburger" onclick="toggleMenu()" aria-label="Menu">
+            <span></span>
+            <span></span>
+            <span></span>
+        </button>
+        <div class="navbar-menu" id="navbarMenu">
+            <a href="/dashboard.html" class="navbar-link">Dashboard</a>
+            <a href="/products.html" class="navbar-link">Produk</a>
+            <a href="/users.html" class="navbar-link">Users</a>
+            <a href="/broadcast.html" class="navbar-link">Broadcast</a>
+            <a href="/refund-calculator.html" class="navbar-link">Kalkulator Refund</a>
+            <a href="/profile.html" class="navbar-link">👤 Profile</a>
+            <button onclick="logout()" class="btn btn-outline" style="padding: 0.5rem 1rem;">Logout</button>
+        </div>
+    </nav>
+
+    <div class="container" style="max-width: 800px;">
+        <h1 style="margin-bottom: 2rem; color: var(--dark);">💰 Kalkulator Refund</h1>
+
+        <div id="alert" class="alert"></div>
+
+        <div class="card">
+            <div class="card-header">Hitung Refund Produk</div>
+            <div class="card-body">
+                <p class="text-muted mb-3">
+                    Kalkulator ini membantu menghitung jumlah refund yang harus diberikan berdasarkan sisa masa aktif
+                    produk.
+                </p>
+
+                <form id="refundForm">
+                    <div class="form-group">
+                        <label class="form-label">Harga Produk Asli</label>
+                        <input type="number" id="originalPrice" class="form-input" placeholder="50000" required>
+                        <p class="text-muted" style="font-size: 0.875rem; margin-top: 0.5rem;">
+                            Harga yang dibayar customer
+                        </p>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label">Masa Aktif Total (hari)</label>
+                        <input type="number" id="totalDays" class="form-input" placeholder="30" required>
+                        <p class="text-muted" style="font-size: 0.875rem; margin-top: 0.5rem;">
+                            Total masa aktif produk yang dijanjikan
+                        </p>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label">Sudah Digunakan (hari)</label>
+                        <input type="number" id="usedDays" class="form-input" placeholder="20" required>
+                        <p class="text-muted" style="font-size: 0.875rem; margin-top: 0.5rem;">
+                            Berapa hari sudah digunakan sebelum bermasalah
+                        </p>
+                    </div>
+
+                    <button type="submit" class="btn btn-primary btn-block">Hitung Refund</button>
+                </form>
+            </div>
+        </div>
+
+        <!-- Result Card -->
+        <div id="resultCard" class="card mt-3 hidden" style="border-left: 4px solid var(--success);">
+            <div class="card-header" style="color: var(--success);">📊 Hasil Perhitungan</div>
+            <div class="card-body">
+                <div class="refund-details">
+                    <div class="detail-row">
+                        <span class="detail-label">Harga Asli:</span>
+                        <span class="detail-value" id="resultOriginalPrice">-</span>
+                    </div>
+                    <div class="detail-row">
+                        <span class="detail-label">Masa Aktif Total:</span>
+                        <span class="detail-value" id="resultTotalDays">-</span>
+                    </div>
+                    <div class="detail-row">
+                        <span class="detail-label">Sudah Digunakan:</span>
+                        <span class="detail-value" id="resultUsedDays">-</span>
+                    </div>
+                    <div class="detail-row">
+                        <span class="detail-label">Sisa Hari:</span>
+                        <span class="detail-value" id="resultRemainingDays" style="color: var(--primary);">-</span>
+                    </div>
+                    <hr style="margin: 1.5rem 0; border: none; border-top: 2px solid var(--border);">
+                    <div class="detail-row" style="font-size: 1.25rem;">
+                        <span class="detail-label"><strong>Jumlah Refund:</strong></span>
+                        <span class="detail-value" id="resultRefundAmount"
+                            style="color: var(--success); font-weight: 700;">-</span>
+                    </div>
+                    <div class="detail-row" style="margin-top: 0.5rem;">
+                        <span class="detail-label">Persentase Refund:</span>
+                        <span class="detail-value" id="resultRefundPercentage"
+                            style="color: var(--text-muted);">-</span>
+                    </div>
+                </div>
+
+                <div class="alert alert-info mt-3"
+                    style="display: block; background: #e0f2fe; color: #075985; border-left-color: var(--primary);">
+                    <strong>Formula:</strong> Refund = (Sisa Hari / Total Hari) × Harga Asli
+                </div>
+            </div>
+        </div>
+
+        <!-- Example Card -->
+        <div class="card mt-3" style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white;">
+            <div class="card-header" style="color: white; opacity: 0.95;">💡 Contoh Kasus</div>
+            <div class="card-body" style="color: white; opacity: 0.9;">
+                <p><strong>Skenario:</strong></p>
+                <ul style="margin-left: 1.5rem; margin-top: 0.5rem;">
+                    <li>Customer beli akun Netflix seharga <strong>Rp 50.000</strong></li>
+                    <li>Masa aktif: <strong>30 hari</strong></li>
+                    <li>Produk bermasalah pada hari ke-<strong>20</strong></li>
+                    <li>Sisa hari: <strong>10 hari</strong></li>
+                </ul>
+                <p style="margin-top: 1rem;"><strong>Hasil:</strong></p>
+                <p>Refund = (10 hari / 30 hari) × Rp 50.000 = <strong>Rp 16.667</strong></p>
+                <p style="font-size: 0.875rem; margin-top: 1rem; opacity: 0.8;">
+                    Customer mendapat refund sebesar 33.3% dari harga asli
+                </p>
+            </div>
+        </div>
+    </div>
+
+    <footer class="footer">
+        <div class="footer-content">
+            <div class="footer-credit">
+                Made with ❤️ by <a href="https://wa.me/6289522915890" target="_blank">@GweiStore</a>
+            </div>
+            <div class="footer-social">
+                Telegram Store Bot Panel v1.0
+            </div>
+        </div>
+    </footer>
+
+    <script src="/js/app.js"></script>
+    <script>
+        if (!requireAuth()) throw new Error('Unauthorized');
+        checkAccess();
+
+        document.getElementById('refundForm').addEventListener('submit', (e) => {
+            e.preventDefault();
+
+            const originalPrice = parseFloat(document.getElementById('originalPrice').value);
+            const totalDays = parseInt(document.getElementById('totalDays').value);
+            const usedDays = parseInt(document.getElementById('usedDays').value);
+
+            // Validation
+            if (usedDays > totalDays) {
+                showAlert('error', 'Hari yang digunakan tidak boleh lebih dari total hari');
+                return;
+            }
+
+            if (usedDays < 0 || totalDays <= 0 || originalPrice <= 0) {
+                showAlert('error', 'Semua nilai harus lebih dari 0');
+                return;
+            }
+
+            // Calculate
+            const remainingDays = totalDays - usedDays;
+            const refundAmount = (remainingDays / totalDays) * originalPrice;
+            const refundPercentage = (remainingDays / totalDays) * 100;
+
+            // Display results
+            document.getElementById('resultOriginalPrice').textContent = formatRupiah(originalPrice);
+            document.getElementById('resultTotalDays').textContent = `${totalDays} hari`;
+            document.getElementById('resultUsedDays').textContent = `${usedDays} hari`;
+            document.getElementById('resultRemainingDays').textContent = `${remainingDays} hari`;
+            document.getElementById('resultRefundAmount').textContent = formatRupiah(Math.round(refundAmount));
+            document.getElementById('resultRefundPercentage').textContent = `${refundPercentage.toFixed(1)}%`;
+
+            document.getElementById('resultCard').classList.remove('hidden');
+
+            // Scroll to result
+            document.getElementById('resultCard').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        });
+
+        // Allow number inputs to update calculation on change
+        ['originalPrice', 'totalDays', 'usedDays'].forEach(id => {
+            document.getElementById(id).addEventListener('input', () => {
+                document.getElementById('resultCard').classList.add('hidden');
+            });
+        });
+    </script>
+
+    <style>
+        .refund-details {
+            margin-top: 1rem;
+        }
+
+        .detail-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 0.75rem 0;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .detail-row:last-child {
+            border-bottom: none;
+        }
+
+        .detail-label {
+            color: var(--text-muted);
+            font-size: 0.95rem;
+        }
+
+        .detail-value {
+            font-weight: 600;
+            font-size: 1rem;
+        }
+
+        @media (max-width: 768px) {
+            .detail-row {
+                flex-direction: column;
+                align-items: flex-start;
+                gap: 0.25rem;
+            }
+
+            .detail-value {
+                font-size: 1.1rem;
+            }
+        }
+    </style>
+</body>
+
+</html>

@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="id">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Products - Bot Panel</title>
+    <link rel="stylesheet" href="/css/style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+</head>
+
+<body class="dashboard">
+    <nav class="navbar">
+        <div class="navbar-brand">🤖 Bot Panel</div>
+        <button class="hamburger" onclick="toggleMenu()" aria-label="Menu">
+            <span></span>
+            <span></span>
+            <span></span>
+        </button>
+        <div class="navbar-menu" id="navbarMenu">
+            <a href="/dashboard.html" class="navbar-link">Dashboard</a>
+            <a href="/products.html" class="navbar-link">Produk</a>
+            <a href="/users.html" class="navbar-link">Users</a>
+            <a href="/broadcast.html" class="navbar-link">Broadcast</a>
+            <a href="/refund-calculator.html" class="navbar-link">Refund</a>
+            <a href="/profile.html" class="navbar-link">👤 Profile</a>
+            <button onclick="logout()" class="btn btn-outline" style="padding: 0.5rem 1rem;">Logout</button>
+        </div>
+    </nav>
+
+    <div class="container">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem;">
+            <h1 style="color: var(--dark);">Manajemen Produk</h1>
+            <a href="/add-product.html" class="btn btn-primary">➕ Tambah Produk</a>
+        </div>
+
+        <div id="alert" class="alert"></div>
+
+        <div class="table-container">
+            <table class="table">
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Nama Produk</th>
+                        <th>Jumlah Variant</th>
+                        <th>Total Stok</th>
+                        <th>Aksi</th>
+                    </tr>
+                </thead>
+                <tbody id="productsTable">
+                    <tr>
+                        <td colspan="5" class="text-center">
+                            <div class="loading">
+                                <span class="spinner"></span> Loading...
+                            </div>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <div id="pagination" class="text-center mt-3"></div>
+    </div>
+
+    <!-- Product Modal -->
+    <div id="productModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 class="modal-title" id="modalTitle">Edit Produk</h2>
+                <button class="modal-close" onclick="hideModal('productModal')">✕</button>
+            </div>
+            <form id="productForm">
+                <input type="hidden" id="productId">
+                <div class="form-group">
+                    <label class="form-label">Nama Produk</label>
+                    <input type="text" id="productName" class="form-input" required>
+                </div>
+                <button type="submit" class="btn btn-primary btn-block">Simpan</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Variants Modal -->
+    <div id="variantsModal" class="modal">
+        <div class="modal-content" style="max-width: 700px;">
+            <div class="modal-header">
+                <h2 class="modal-title">Kelola Variant</h2>
+                <button class="modal-close" onclick="hideModal('variantsModal')">✕</button>
+            </div>
+            <div id="variantsList"></div>
+            <button class="btn btn-primary btn-block mt-2" onclick="showAddVariant()">➕ Tambah Variant</button>
+        </div>
+    </div>
+
+    <!-- Add Variant Modal -->
+    <div id="addVariantModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 class="modal-title">Tambah Variant</h2>
+                <button class="modal-close" onclick="hideModal('addVariantModal')">✕</button>
+            </div>
+            <form id="variantForm">
+                <input type="hidden" id="variantProductId">
+                <div class="form-group">
+                    <label class="form-label">Nama Variant</label>
+                    <input type="text" id="variantName" class="form-input" placeholder="e.g. Premium, Basic" required>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Harga</label>
+                    <input type="number" id="variantPrice" class="form-input" placeholder="10000" required>
+                </div>
+                <button type="submit" class="btn btn-primary btn-block">Tambah</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Add Stock Modal -->
+    <div id="addStockModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 class="modal-title">Tambah Stok</h2>
+                <button class="modal-close" onclick="hideModal('addStockModal')">✕</button>
+            </div>
+            <form id="stockForm">
+                <input type="hidden" id="stockVariantId">
+                <div class="form-group">
+                    <label class="form-label">Stok Items (satu per baris)</label>
+                    <textarea id="stockItems" class="form-input" rows="10"
+                        placeholder="email:password&#10;token123&#10;api_key_456" required></textarea>
+                    <p class="text-muted" style="font-size: 0.875rem; margin-top: 0.5rem;">
+                        Masukkan satu item per baris. Format bebas sesuai produk Anda.
+                    </p>
+                </div>
+                <button type="submit" class="btn btn-primary btn-block">Tambah Stok</button>
+            </form>
+        </div>
+    </div>
+
+    <script src="/js/app.js"></script>
+    <script>
+        if (!requireAuth()) throw new Error('Unauthorized');
+        checkAccess().then(hasAccess => {
+            if (hasAccess) loadProducts();
+        });
+
+        let currentPage = 1;
+        let currentProductId = null;
+
+        async function loadProducts(page = 1) {
+            try {
+                const data = await apiFetch(`/api/products?page=${page}&pageSize=10`);
+
+                const tbody = document.getElementById('productsTable');
+                if (data.rows.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="5" class="text-center">Tidak ada produk</td></tr>';
+                    return;
+                }
+
+                tbody.innerHTML = data.rows.map(product => `
+          <tr>
+            <td>${product.id}</td>
+            <td><strong>${product.name}</strong></td>
+            <td id="variantCount-${product.id}">-</td>
+            <td id="stockCount-${product.id}">-</td>
+            <td>
+              <button class="btn btn-outline" style="padding: 0.5rem 1rem; margin-right: 0.5rem;" onclick="editProduct(${product.id}, '${product.name}')">Edit</button>
+              <button class="btn btn-primary" style="padding: 0.5rem 1rem; margin-right: 0.5rem;" onclick="manageVariants(${product.id})">Variant</button>
+              <button class="btn btn-danger" style="padding: 0.5rem 1rem;" onclick="deleteProduct(${product.id}, '${product.name}')">Hapus</button>
+            </td>
+          </tr>
+        `).join('');
+
+                // Load variant counts
+                data.rows.forEach(product => loadVariantCount(product.id));
+
+                currentPage = page;
+                renderPagination(data.pages);
+            } catch (error) {
+                showAlert('error', 'Gagal memuat produk');
+                console.error(error);
+            }
+        }
+
+        async function loadVariantCount(productId) {
+            try {
+                const variants = await apiFetch(`/api/variants/${productId}`);
+                document.getElementById(`variantCount-${productId}`).textContent = variants.length;
+
+                const totalStock = variants.reduce((sum, v) => sum + (v.stock || 0), 0);
+                document.getElementById(`stockCount-${productId}`).textContent = totalStock;
+            } catch (error) {
+                console.error(error);
+            }
+        }
+
+        function renderPagination(totalPages) {
+            const pagination = document.getElementById('pagination');
+            if (totalPages <= 1) {
+                pagination.innerHTML = '';
+                return;
+            }
+
+            let html = '<div style="display: flex; gap: 0.5rem; justify-content: center;">';
+            for (let i = 1; i <= totalPages; i++) {
+                const active = i === currentPage ? 'btn-primary' : 'btn-outline';
+                html += `<button class="btn ${active}" style="padding: 0.5rem 1rem;" onclick="loadProducts(${i})">${i}</button>`;
+            }
+            html += '</div>';
+            pagination.innerHTML = html;
+        }
+
+        function editProduct(id, name) {
+            document.getElementById('productId').value = id;
+            document.getElementById('productName').value = name;
+            showModal('productModal');
+        }
+
+        document.getElementById('productForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const id = document.getElementById('productId').value;
+            const name = document.getElementById('productName').value;
+
+            const btn = e.target.querySelector('button[type="submit"]');
+            showLoading(btn);
+
+            try {
+                await apiFetch(`/api/products/${id}`, {
+                    method: 'PUT',
+                    body: JSON.stringify({ name })
+                });
+
+                showAlert('success', 'Produk berhasil diupdate');
+                hideModal('productModal');
+                loadProducts(currentPage);
+            } catch (error) {
+                showAlert('error', error.message);
+            } finally {
+                hideLoading(btn);
+            }
+        });
+
+        async function deleteProduct(id, name) {
+            if (!confirm(`Hapus produk "${name}"?`)) return;
+
+            try {
+                await apiFetch(`/api/products/${id}`, { method: 'DELETE' });
+                showAlert('success', 'Produk berhasil dihapus');
+                loadProducts(currentPage);
+            } catch (error) {
+                showAlert('error', error.message);
+            }
+        }
+
+        async function manageVariants(productId) {
+            currentProductId = productId;
+            try {
+                const variants = await apiFetch(`/api/variants/${productId}`);
+                const list = document.getElementById('variantsList');
+
+                if (variants.length === 0) {
+                    list.innerHTML = '<p class="text-center text-muted">Belum ada variant</p>';
+                } else {
+                    list.innerHTML = variants.map(v => `
+            <div class="card mb-2">
+              <div class="card-body" style="padding: 1rem;">
+                <div style="display: flex; justify-content: space-between; align-items: center;">
+                  <div>
+                    <strong>${v.name}</strong><br>
+                    <span class="text-muted">${formatRupiah(v.price)}</span> • 
+                    <span class="text-muted">Stok: ${v.stock || 0}</span>
+                  </div>
+                  <div>
+                    <button class="btn btn-primary" style="padding: 0.5rem 1rem;" onclick="addStock(${v.id})">+ Stok</button>
+                    <button class="btn btn-danger" style="padding: 0.5rem 1rem;" onclick="deleteVariant(${v.id}, '${v.name}')">Hapus</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          `).join('');
+                }
+
+                showModal('variantsModal');
+            } catch (error) {
+                showAlert('error', 'Gagal memuat variant');
+            }
+        }
+
+        function showAddVariant() {
+            document.getElementById('variantProductId').value = currentProductId;
+            hideModal('variantsModal');
+            showModal('addVariantModal');
+        }
+
+        document.getElementById('variantForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const productId = document.getElementById('variantProductId').value;
+            const name = document.getElementById('variantName').value;
+            const price = document.getElementById('variantPrice').value;
+
+            const btn = e.target.querySelector('button[type="submit"]');
+            showLoading(btn);
+
+            try {
+                await apiFetch('/api/variants', {
+                    method: 'POST',
+                    body: JSON.stringify({ productId, name, price })
+                });
+
+                showAlert('success', 'Variant berhasil ditambahkan');
+                hideModal('addVariantModal');
+                e.target.reset();
+                manageVariants(currentProductId);
+                loadProducts(currentPage);
+            } catch (error) {
+                showAlert('error', error.message);
+            } finally {
+                hideLoading(btn);
+            }
+        });
+
+        async function deleteVariant(id, name) {
+            if (!confirm(`Hapus variant "${name}"?`)) return;
+
+            try {
+                await apiFetch(`/api/variants/${id}`, { method: 'DELETE' });
+                showAlert('success', 'Variant berhasil dihapus');
+                manageVariants(currentProductId);
+                loadProducts(currentPage);
+            } catch (error) {
+                showAlert('error', error.message);
+            }
+        }
+
+        function addStock(variantId) {
+            document.getElementById('stockVariantId').value = variantId;
+            hideModal('variantsModal');
+            showModal('addStockModal');
+        }
+
+        document.getElementById('stockForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const variantId = document.getElementById('stockVariantId').value;
+            const itemsText = document.getElementById('stockItems').value;
+            const items = itemsText.split('\n').map(line => line.trim()).filter(line => line.length > 0);
+
+            if (items.length === 0) {
+                showAlert('error', 'Masukkan minimal 1 item');
+                return;
+            }
+
+            const btn = e.target.querySelector('button[type="submit"]');
+            showLoading(btn);
+
+            try {
+                await apiFetch('/api/stock', {
+                    method: 'POST',
+                    body: JSON.stringify({ variantId, items })
+                });
+
+                showAlert('success', `Berhasil menambah ${items.length} stok`);
+                hideModal('addStockModal');
+                e.target.reset();
+                manageVariants(currentProductId);
+                loadProducts(currentPage);
+            } catch (error) {
+                showAlert('error', error.message);
+            } finally {
+                hideLoading(btn);
+            }
+        });
+    </script>
+
+    <footer class="footer">
+        <div class="footer-content">
+            <div class="footer-credit">
+                Made with ❤️ by <a href="https://wa.me/6289522915890" target="_blank">@GweiStore</a>
+            </div>
+            <div class="footer-social">
+                Telegram Store Bot Panel v1.0
+            </div>
+        </div>
+    </footer>
+</body>
+
+</html>

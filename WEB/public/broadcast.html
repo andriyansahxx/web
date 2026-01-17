@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="id">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Broadcast - Bot Panel</title>
+    <link rel="stylesheet" href="/css/style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+</head>
+
+<body class="dashboard">
+    <nav class="navbar">
+        <div class="navbar-brand">🤖 Bot Panel</div>
+        <button class="hamburger" onclick="toggleMenu()" aria-label="Menu">
+            <span></span>
+            <span></span>
+            <span></span>
+        </button>
+        <div class="navbar-menu" id="navbarMenu">
+            <a href="/dashboard.html" class="navbar-link">Dashboard</a>
+            <a href="/products.html" class="navbar-link">Produk</a>
+            <a href="/users.html" class="navbar-link">Users</a>
+            <a href="/broadcast.html" class="navbar-link">Broadcast</a>
+            <a href="/refund-calculator.html" class="navbar-link">Refund</a>
+            <a href="/profile.html" class="navbar-link">👤 Profile</a>
+            <button onclick="logout()" class="btn btn-outline" style="padding: 0.5rem 1rem;">Logout</button>
+        </div>
+    </nav>
+
+    <div class="container" style="max-width: 900px;">
+        <h1 style="margin-bottom: 2rem; color: var(--dark);">📣 Broadcast Pesan</h1>
+
+        <div id="alert" class="alert"></div>
+
+        <div class="card mb-3">
+            <div class="card-header">📝 Compose Message</div>
+            <div class="card-body">
+                <form id="broadcastForm">
+                    <!-- Broadcast Type Selection -->
+                    <div class="form-group">
+                        <label class="form-label">Tipe Broadcast</label>
+                        <select id="broadcastType" class="form-input">
+                            <option value="text">📝 Text Only</option>
+                            <option value="photo">🖼️ Photo + Caption</option>
+                            <option value="video">🎥 Video + Caption</option>
+                            <option value="document">📄 Document + Caption</option>
+                        </select>
+                    </div>
+
+                    <!-- Media Upload (conditional) -->
+                    <div class="form-group" id="mediaUploadGroup" style="display: none;">
+                        <label class="form-label" id="mediaLabel">Upload Media</label>
+                        <input type="file" id="mediaFile" class="form-input" accept="image/*,video/*,.pdf,.doc,.docx">
+                        <p class="text-muted" style="font-size: 0.875rem; margin-top: 0.5rem;">
+                            Max file size: 50MB. Supported formats: JPG, PNG, GIF, MP4, PDF, DOC, DOCX
+                        </p>
+                    </div>
+
+                    <!-- Message/Caption -->
+                    <div class="form-group">
+                        <label class="form-label" id="messageLabel">Pesan Broadcast</label>
+                        <textarea id="broadcastMessage" class="form-input" rows="10"
+                            placeholder="Tulis pesan Anda di sini...&#10;&#10;Anda bisa menggunakan HTML formatting:&#10;- <b>bold</b>&#10;- <i>italic</i>&#10;- <code>code</code>&#10;- <a href='url'>link</a>"
+                            required></textarea>
+                        <p class="text-muted" style="font-size: 0.875rem; margin-top: 0.5rem;">
+                            <strong>📌 Tips:</strong> Gunakan HTML formatting untuk memperindah pesan Anda.
+                            Pesan akan dikirim ke semua user yang tidak diblokir.
+                        </p>
+                    </div>
+
+                    <div class="form-group">
+                        <label style="display: flex; align-items: center; gap: 0.5rem; cursor: pointer;">
+                            <input type="checkbox" id="previewMode" style="width: auto;">
+                            <span>Preview Mode (hanya kirim ke diri sendiri untuk test)</span>
+                        </label>
+                    </div>
+
+                    <button type="submit" class="btn btn-primary btn-block">
+                        📤 Kirim Broadcast
+                    </button>
+                </form>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-header">ℹ️ Informasi Broadcast</div>
+            <div class="card-body">
+                <p><strong>⚠️ Perhatian:</strong></p>
+                <ul style="margin-left: 1.5rem;">
+                    <li>Broadcast akan dikirim ke semua user yang terdaftar di bot</li>
+                    <li>User yang sudah memblokir bot tidak akan menerima pesan</li>
+                    <li>Proses broadcast berjalan di background dan mungkin memakan waktu</li>
+                    <li>Gunakan preview mode untuk testing pesan sebelum broadcast massal</li>
+                    <li><strong>NEW:</strong> Broadcast dengan media (photo/video/document) + caption</li>
+                </ul>
+
+                <div class="mt-3 card" style="background: var(--light); padding: 1rem;">
+                    <p><strong>📊 Broadcast Statistics:</strong></p>
+                    <div class="stats-grid" style="grid-template-columns: repeat(2, 1fr); gap: 1rem; margin-top: 1rem;">
+                        <div>
+                            <div class="stat-label">Total Users</div>
+                            <div class="stat-value" style="font-size: 1.5rem;" id="totalUsers">-</div>
+                        </div>
+                        <div>
+                            <div class="stat-label">Dapat Dikirim</div>
+                            <div class="stat-value" style="font-size: 1.5rem; color: var(--success);"
+                                id="broadcastableUsers">-</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="/js/app.js"></script>
+    <script>
+        if (!requireAuth()) throw new Error('Unauthorized');
+        checkAccess().then(loadBroadcastInfo);
+
+        const broadcastTypeSelect = document.getElementById('broadcastType');
+        const mediaUploadGroup = document.getElementById('mediaUploadGroup');
+        const mediaLabel = document.getElementById('mediaLabel');
+        const mediaFile = document.getElementById('mediaFile');
+        const messageLabel = document.getElementById('messageLabel');
+
+        // Show/hide media upload based on broadcast type
+        broadcastTypeSelect.addEventListener('change', (e) => {
+            const type = e.target.value;
+
+            if (type === 'text') {
+                mediaUploadGroup.style.display = 'none';
+                mediaFile.required = false;
+                messageLabel.textContent = 'Pesan Broadcast';
+            } else {
+                mediaUploadGroup.style.display = 'block';
+                mediaFile.required = true;
+                messageLabel.textContent = 'Caption';
+
+                // Update accept attribute based on type
+                if (type === 'photo') {
+                    mediaFile.accept = 'image/*';
+                    mediaLabel.textContent = 'Upload Photo';
+                } else if (type === 'video') {
+                    mediaFile.accept = 'video/*';
+                    mediaLabel.textContent = 'Upload Video';
+                } else if (type === 'document') {
+                    mediaFile.accept = '.pdf,.doc,.docx,.txt,.zip';
+                    mediaLabel.textContent = 'Upload Document';
+                }
+            }
+        });
+
+        async function loadBroadcastInfo() {
+            try {
+                const stats = await apiFetch('/api/stats');
+                document.getElementById('totalUsers').textContent = stats.users || 0;
+                document.getElementById('broadcastableUsers').textContent = stats.users || 0;
+            } catch (error) {
+                console.error(error);
+            }
+        }
+
+        document.getElementById('broadcastForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            hideAlert();
+
+            const message = document.getElementById('broadcastMessage').value;
+            const preview = document.getElementById('previewMode').checked;
+            const broadcastType = document.getElementById('broadcastType').value;
+            const file = document.getElementById('mediaFile').files[0];
+
+            if (!message.trim()) {
+                showAlert('error', 'Pesan/caption tidak boleh kosong');
+                return;
+            }
+
+            if (broadcastType !== 'text' && !file) {
+                showAlert('error', 'Silakan upload media terlebih dahulu');
+                return;
+            }
+
+            const confirmed = confirmDialog(
+                preview
+                    ? 'Kirim pesan preview ke diri sendiri?'
+                    : 'Yakin ingin mengirim broadcast ke SEMUA user?'
+            );
+
+            if (!confirmed) return;
+
+            const btn = e.target.querySelector('button[type="submit"]');
+            showLoading(btn);
+
+            try {
+                let result;
+
+                if (broadcastType === 'text') {
+                    // Text only broadcast
+                    result = await apiFetch('/api/broadcast', {
+                        method: 'POST',
+                        body: JSON.stringify({
+                            message,
+                            preview
+                        })
+                    });
+                } else {
+                    // Media broadcast
+                    const formData = new FormData();
+                    formData.append('media', file);
+                    formData.append('caption', message);
+                    formData.append('type', broadcastType);
+                    formData.append('preview', preview);
+
+                    const token = getToken();
+                    const response = await fetch(`${API_URL}/api/broadcast/media`, {
+                        method: 'POST',
+                        headers: {
+                            'Authorization': `Bearer ${token}`
+                        },
+                        body: formData
+                    });
+
+                    if (!response.ok) {
+                        const data = await response.json();
+                        throw new Error(data.error || 'Broadcast failed');
+                    }
+
+                    result = await response.json();
+                }
+
+                showAlert('success',
+                    preview
+                        ? 'Preview berhasil dikirim!'
+                        : 'Broadcast berhasil dikirim! Pesan sedang diproses di background.'
+                );
+
+                if (!preview) {
+                    document.getElementById('broadcastMessage').value = '';
+                    document.getElementById('mediaFile').value = '';
+                }
+            } catch (error) {
+                showAlert('error', error.message);
+            } finally {
+                hideLoading(btn);
+            }
+        });
+    </script>
+
+    <footer class="footer">
+        <div class="footer-content">
+            <div class="footer-credit">
+                Made with ❤️ by <a href="https://wa.me/6289522915890" target="_blank">@GweiStore</a>
+            </div>
+            <div class="footer-social">
+                Telegram Store Bot Panel v1.0
+            </div>
+        </div>
+    </footer>
+</body>
+
+</html>

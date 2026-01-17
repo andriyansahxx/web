@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="id">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Kelola Users - Bot Panel</title>
+    <link rel="stylesheet" href="/css/style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+</head>
+
+<body class="dashboard">
+    <nav class="navbar">
+        <div class="navbar-brand">🤖 Bot Panel</div>
+        <button class="hamburger" onclick="toggleMenu()" aria-label="Menu">
+            <span></span>
+            <span></span>
+            <span></span>
+        </button>
+        <div class="navbar-menu" id="navbarMenu">
+            <a href="/dashboard.html" class="navbar-link">Dashboard</a>
+            <a href="/products.html" class="navbar-link">Produk</a>
+            <a href="/users.html" class="navbar-link">Users</a>
+            <a href="/broadcast.html" class="navbar-link">Broadcast</a>
+            <a href="/refund-calculator.html" class="navbar-link">Refund</a>
+            <a href="/profile.html" class="navbar-link">👤 Profile</a>
+            <button onclick="logout()" class="btn btn-outline" style="padding: 0.5rem 1rem;">Logout</button>
+        </div>
+    </nav>
+
+    <div class="container">
+        <h1 style="margin-bottom: 2rem; color: var(--dark);">👥 Kelola Saldo User</h1>
+
+        <div id="alert" class="alert"></div>
+
+        <div class="table-container">
+            <table class="table">
+                <thead>
+                    <tr>
+                        <th>User ID</th>
+                        <th>Username</th>
+                        <th>Saldo</th>
+                        <th>Joined</th>
+                        <th>Aksi</th>
+                    </tr>
+                </thead>
+                <tbody id="usersTable">
+                    <tr>
+                        <td colspan="5" class="text-center">
+                            <div class="loading">
+                                <span class="spinner"></span> Loading...
+                            </div>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Balance Modal -->
+    <div id="balanceModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 class="modal-title">Kelola Saldo</h2>
+                <button class="modal-close" onclick="hideModal('balanceModal')">✕</button>
+            </div>
+            <div id="userInfo" class="mb-3"></div>
+            <form id="balanceForm">
+                <input type="hidden" id="userId">
+                <div class="form-group">
+                    <label class="form-label">Aksi</label>
+                    <select id="balanceAction" class="form-input" required>
+                        <option value="add">Tambah Saldo</option>
+                        <option value="deduct">Kurangi Saldo</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Jumlah</label>
+                    <input type="number" id="balanceAmount" class="form-input" placeholder="10000" required>
+                </div>
+                <button type="submit" class="btn btn-primary btn-block">Simpan</button>
+            </form>
+        </div>
+    </div>
+
+    <script src="/js/app.js"></script>
+    <script>
+        if (!requireAuth()) throw new Error('Unauthorized');
+        checkAccess().then(hasAccess => {
+            if (hasAccess) loadUsers();
+        });
+
+        async function loadUsers() {
+            try {
+                const users = await apiFetch('/api/users');
+
+                const tbody = document.getElementById('usersTable');
+                if (users.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="5" class="text-center">Tidak ada user</td></tr>';
+                    return;
+                }
+
+                tbody.innerHTML = users.map(user => `
+          <tr>
+            <td>${user.user_id}</td>
+            <td>${user.username || '-'}</td>
+            <td><strong>${formatRupiah(user.balance || 0)}</strong></td>
+            <td>${formatDate(user.created_at)}</td>
+            <td>
+              <button class="btn btn-primary" style="padding: 0.5rem 1rem;" 
+                      onclick='manageBalance(${user.user_id}, "${user.username || 'User'}", ${user.balance || 0})'>
+                Kelola Saldo
+              </button>
+            </td>
+          </tr>
+        `).join('');
+            } catch (error) {
+                showAlert('error', 'Gagal memuat users');
+                console.error(error);
+            }
+        }
+
+        function manageBalance(userId, username, currentBalance) {
+            document.getElementById('userId').value = userId;
+            document.getElementById('userInfo').innerHTML = `
+        <div class="card">
+          <div class="card-body">
+            <p><strong>User:</strong> ${username} (#${userId})</p>
+            <p><strong>Saldo Saat Ini:</strong> ${formatRupiah(currentBalance)}</p>
+          </div>
+        </div>
+      `;
+            showModal('balanceModal');
+        }
+
+        document.getElementById('balanceForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+
+            const userId = document.getElementById('userId').value;
+            const action = document.getElementById('balanceAction').value;
+            const amount = parseInt(document.getElementById('balanceAmount').value);
+
+            if (amount <= 0) {
+                showAlert('error', 'Jumlah harus lebih dari 0');
+                return;
+            }
+
+            const btn = e.target.querySelector('button[type="submit"]');
+            showLoading(btn);
+
+            try {
+                await apiFetch(`/api/users/${userId}/balance`, {
+                    method: 'POST',
+                    body: JSON.stringify({ action, amount })
+                });
+
+                showAlert('success', 'Saldo berhasil diupdate');
+                hideModal('balanceModal');
+                loadUsers();
+                e.target.reset();
+            } catch (error) {
+                showAlert('error', error.message);
+            } finally {
+                hideLoading(btn);
+            }
+        });
+    </script>
+
+    <footer class="footer">
+        <div class="footer-content">
+            <div class="footer-credit">
+                Made with ❤️ by <a href="https://wa.me/6289522915890" target="_blank">@GweiStore</a>
+            </div>
+            <div class="footer-social">
+                Telegram Store Bot Panel v1.0
+            </div>
+        </div>
+    </footer>
+</body>
+
+</html>

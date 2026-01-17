@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="id">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tambah Produk - Bot Panel</title>
+    <link rel="stylesheet" href="/css/style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+</head>
+
+<body class="dashboard">
+    <nav class="navbar">
+        <div class="navbar-brand">🤖 Bot Panel</div>
+        <div class="navbar-menu">
+            <a href="/dashboard.html" class="navbar-link">Dashboard</a>
+            <a href="/products.html" class="navbar-link">Produk</a>
+            <a href="/users.html" class="navbar-link">Users</a>
+            <a href="/settings.html" class="navbar-link">Settings</a>
+            <a href="/broadcast.html" class="navbar-link">Broadcast</a>
+            <button onclick="logout()" class="btn btn-outline" style="padding: 0.5rem 1rem;">Logout</button>
+        </div>
+    </nav>
+
+    <div class="container" style="max-width: 800px;">
+        <h1 style="color: var(--dark); margin-bottom: 2rem;">➕ Tambah Produk Baru</h1>
+
+        <div id="alert" class="alert"></div>
+
+        <div class="card">
+            <form id="addProductForm">
+                <div class="form-group">
+                    <label class="form-label">Nama Produk</label>
+                    <input type="text" id="productName" class="form-input" placeholder="e.g. Netflix Premium" required>
+                </div>
+
+                <h3 style="margin: 2rem 0 1rem;">Variant Produk</h3>
+                <div id="variantsContainer">
+                    <div class="variant-item card mb-2" style="padding: 1rem;">
+                        <div class="form-group">
+                            <label class="form-label">Nama Variant</label>
+                            <input type="text" class="form-input variant-name" placeholder="e.g. 1 Bulan" required>
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">Harga</label>
+                            <input type="number" class="form-input variant-price" placeholder="50000" required>
+                        </div>
+                    </div>
+                </div>
+
+                <button type="button" class="btn btn-outline btn-block mb-3" onclick="addVariantField()">
+                    ➕ Tambah Variant Lagi
+                </button>
+
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
+                    <button type="button" class="btn btn-outline" onclick="window.location.href='/products.html'">
+                        Batal
+                    </button>
+                    <button type="submit" class="btn btn-primary">
+                        Simpan Produk
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script src="/js/app.js"></script>
+    <script>
+        if (!requireAuth()) throw new Error('Unauthorized');
+        checkAccess();
+
+        function addVariantField() {
+            const container = document.getElementById('variantsContainer');
+            const variantHtml = `
+        <div class="variant-item card mb-2" style="padding: 1rem; position: relative;">
+          <button type="button" onclick="this.parentElement.remove()" 
+                  style="position: absolute; top: 0.5rem; right: 0.5rem; 
+                         background: var(--danger); color: white; border: none; 
+                         border-radius: 50%; width: 30px; height: 30px; cursor: pointer;">
+            ✕
+          </button>
+          <div class="form-group">
+            <label class="form-label">Nama Variant</label>
+            <input type="text" class="form-input variant-name" placeholder="e.g. 3 Bulan" required>
+          </div>
+          <div class="form-group" style="margin-bottom: 0;">
+            <label class="form-label">Harga</label>
+            <input type="number" class="form-input variant-price" placeholder="140000" required>
+          </div>
+        </div>
+      `;
+            container.insertAdjacentHTML('beforeend', variantHtml);
+        }
+
+        document.getElementById('addProductForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            hideAlert();
+
+            const productName = document.getElementById('productName').value;
+            const variantElements = document.querySelectorAll('.variant-item');
+
+            if (variantElements.length === 0) {
+                showAlert('error', 'Tambahkan minimal 1 variant');
+                return;
+            }
+
+            const btn = e.target.querySelector('button[type="submit"]');
+            showLoading(btn);
+
+            try {
+                // Create product
+                const productData = await apiFetch('/api/products', {
+                    method: 'POST',
+                    body: JSON.stringify({ name: productName })
+                });
+
+                // Create variants
+                for (const item of variantElements) {
+                    const name = item.querySelector('.variant-name').value;
+                    const price = item.querySelector('.variant-price').value;
+
+                    await apiFetch('/api/variants', {
+                        method: 'POST',
+                        body: JSON.stringify({
+                            productId: productData.productId,
+                            name,
+                            price: parseInt(price)
+                        })
+                    });
+                }
+
+                showAlert('success', 'Produk berhasil ditambahkan! Redirecting...');
+                setTimeout(() => {
+                    window.location.href = '/products.html';
+                }, 1500);
+            } catch (error) {
+                showAlert('error', error.message);
+                hideLoading(btn);
+            }
+        });
+    </script>
+</body>
+
+</html>
